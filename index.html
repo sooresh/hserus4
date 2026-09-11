@@ -33,7 +33,7 @@
             padding: 24px;
             border-radius: 8px;
             width: 100%;
-            max-width: 1150px;
+            max-width: 1200px;
             box-shadow: 0 4px 12px rgba(0, 0, 0, 0.4);
         }
 
@@ -148,8 +148,9 @@
         .sortable:hover { color: var(--text-main); }
         .sort-icon { font-size: 11px; margin-left: 3px; color: var(--primary); }
 
-        .green { color: var(--green); }
-        .red { color: var(--red); }
+        .green { color: var(--green); font-weight: 600; }
+        .red { color: var(--red); font-weight: 600; }
+        .muted { color: var(--text-muted); }
         .empty-state { text-align: center; color: var(--text-muted); padding: 30px; }
     </style>
 </head>
@@ -184,13 +185,14 @@
                 <tr>
                     <th>Symbol</th>
                     <th class="sortable" onclick="sortTable('curr_price_chg')">Curr Price % <span class="sort-icon" id="icon_curr_price_chg">↕</span></th>
+                    <th class="sortable" onclick="sortTable('prev_price_chg')">Prev Price % <span class="sort-icon" id="icon_prev_price_chg">↕</span></th>
                     <th class="sortable" onclick="sortTable('curr_vol_chg')">Curr Vol % <span class="sort-icon" id="icon_curr_vol_chg">↕</span></th>
-                    <th class="sortable" onclick="sortTable('bb_rate_chg')">BB Rate % <span class="sort-icon" id="icon_bb_rate_chg">↕</span></th>
-                    <th class="sortable" onclick="sortTable('streak')">Streak <span class="sort-icon" id="icon_streak">↕</span></th>
+                    <th class="sortable" onclick="sortTable('prev_wick_target')">Prev Wick Target <span class="sort-icon" id="icon_prev_wick_target">↕</span></th>
+                    <th class="sortable" onclick="sortTable('sma_pos')">SMA 20 Pos <span class="sort-icon" id="icon_sma_pos">↕</span></th>
                 </tr>
             </thead>
             <tbody id="tableBody">
-                <tr><td colspan="5" class="empty-state">No scan completed yet.</td></tr>
+                <tr><td colspan="6" class="empty-state">No scan completed yet.</td></tr>
             </tbody>
         </table>
     </div>
@@ -269,106 +271,68 @@
 
     async function scanSingleSymbol(symbol, timeframe) {
         try {
-            // Fetch 35 candles to allow deep streak evaluation & BB calculations
-            const res = await fetch(`${API_BASE}/fapi/v1/klines?symbol=${symbol}&interval=${timeframe}&limit=35`);
+            // Fetch 25 candles to calculate 20 SMA & evaluate previous candle dynamics
+            const res = await fetch(`${API_BASE}/fapi/v1/klines?symbol=${symbol}&interval=${timeframe}&limit=25`);
             if (!res.ok) return null;
 
             const klines = await res.json();
-            if (!Array.isArray(klines) || klines.length < 25) return null;
+            if (!Array.isArray(klines) || klines.length < 22) return null;
 
             const len = klines.length;
             const c0 = klines[len - 1]; // Current candle
-            const c1 = klines[len - 2]; // Prev candle
+            const c1 = klines[len - 2]; // Previous candle
 
             const v0 = parseFloat(c0[5]);
             const v1 = parseFloat(c1[5]);
 
-            // --- CONDITION 1: Current volume > Previous volume ---
+            // --- CONDITION 1: Current candle volume > Previous candle volume ---
             if (v0 <= v1) return null;
 
-            const o0 = parseFloat(c0[1]), h0 = parseFloat(c0[2]), l0 = parseFloat(c0[3]), cl0 = parseFloat(c0[4]);
-            const h1 = parseFloat(c1[2]), l1 = parseFloat(c1[3]);
+            const o0 = parseFloat(c0[1]), cl0 = parseFloat(c0[4]);
+            const o1 = parseFloat(c1[1]), h1 = parseFloat(c1[2]), l1 = parseFloat(c1[3]), cl1 = parseFloat(c1[4]);
 
             const curr_price_chg = ((cl0 - o0) / o0) * 100;
+            const prev_price_chg = ((cl1 - o1) / o1) * 100;
 
-            // --- CONDITION 2: Current candle close change > 1.5% (absolute value) ---
-            if (Math.abs(curr_price_chg) <= 1.5) return null;
+            const absCurrChg = Math.abs(curr_price_chg);
+            const absPrevChg = Math.abs(prev_price_chg);
+
+            // --- CONDITION 2: |Curr Close Chg| > 1.5% AND |Curr Close Chg| > 3 * |Prev Close Chg| ---
+            if (absCurrChg <= 1.5 || absCurrChg <= (3 * absPrevChg)) return null;
 
             const isCurrGreen = cl0 >= o0;
 
-            // Helper to compute 20 SMA & Standard Deviation ending at index `endIdx`
-            const closes = klines.map(k => parseFloat(k[4]));
-            const getBB = (endIdx) => {
-                const slice = closes.slice(endIdx - 19, endIdx + 1);
-                const sma = slice.reduce((a, b) => a + b, 0) / 20;
-                const variance = slice.reduce((sum, val) => sum + Math.pow(val - sma, 2), 0) / 20;
-                const stdDev = Math.sqrt(variance);
-                return {
-                    upper: sma + (2 * stdDev),
-                    lower: sma - (2 * stdDev)
-                };
-            };
+            // --- CALCULATE PREVIOUS CANDLE WICK vs BODY ---
+            const prevBody = Math.abs(cl1 - o1);
+            let prevWickTarget = false;
 
-            const bb0 = getBB(len - 1); // Current candle BB
-            const bb1 = getBB(len - 2); // Prev candle (-1) BB
-            const bb2 = getBB(len - 3); // Prev Prev candle (-2) BB
-
-            let bb_rate_chg = 0;
-
-            if (!isCurrGreen) {
-                // RED Candle Path
-                // --- CONDITION 3: Prev 2 candles lower BB line increasing (bb1.lower > bb2.lower) ---
-                if (bb1.lower <= bb2.lower) return null;
-
-                // --- CONDITION 4: Current Low crosses below current lower BB ---
-                if (l0 > bb0.lower) return null;
-
-                // --- CONDITION 5: Prev Low did NOT cross below prev lower BB ---
-                if (l1 <= bb1.lower) return null;
-
-                // Absolute rate of change (%) of prev lower BB line
-                bb_rate_chg = Math.abs(((bb1.lower - bb2.lower) / bb2.lower) * 100);
-
+            if (isCurrGreen) {
+                // If current candle is GREEN, check if prev lower wick > prev body
+                const prevLowerWick = Math.min(o1, cl1) - l1;
+                prevWickTarget = prevLowerWick > prevBody;
             } else {
-                // GREEN Candle Path
-                // --- CONDITION 3: Prev 2 candles upper BB line decreasing (bb1.upper < bb2.upper) ---
-                if (bb1.upper >= bb2.upper) return null;
-
-                // --- CONDITION 4: Current High crosses above current upper BB ---
-                if (h0 < bb0.upper) return null;
-
-                // --- CONDITION 5: Prev High did NOT cross above prev upper BB ---
-                if (h1 >= bb1.upper) return null;
-
-                // Absolute rate of change (%) of prev upper BB line
-                bb_rate_chg = Math.abs(((bb1.upper - bb2.upper) / bb2.upper) * 100);
+                // If current candle is RED, check if prev upper wick > prev body
+                const prevUpperWick = h1 - Math.max(o1, cl1);
+                prevWickTarget = prevUpperWick > prevBody;
             }
 
-            // --- CALCULATE CONSECUTIVE SAME COLOR STREAK ---
-            let streak = 0;
-            const targetGreen = isCurrGreen;
+            // --- CALCULATE 20 SMA & SMA POSITION ---
+            const closes = klines.map(k => parseFloat(k[4]));
+            const slice20 = closes.slice(len - 20, len);
+            const sma20 = slice20.reduce((a, b) => a + b, 0) / 20;
 
-            for (let i = len - 1; i >= 0; i--) {
-                const openVal = parseFloat(klines[i][1]);
-                const closeVal = parseFloat(klines[i][4]);
-                const isGreen = closeVal >= openVal;
+            const isAboveSMA = cl0 > sma20;
 
-                if (isGreen === targetGreen) {
-                    streak++;
-                } else {
-                    break;
-                }
-            }
-
-            // Metrics
+            // Dashboard Metrics
             const curr_vol_chg = v1 > 0 ? ((v0 - v1) / v1) * 100 : 0;
 
             return {
                 symbol,
                 curr_price_chg,
+                prev_price_chg,
                 curr_vol_chg,
-                bb_rate_chg,
-                streak: isCurrGreen ? streak : -streak, // Positive for Green streak, Negative for Red streak
+                prev_wick_target: prevWickTarget ? 1 : 0, // Numeric for easy sorting
+                sma_pos: isAboveSMA ? 1 : 0,               // Numeric for easy sorting (1 = ABOVE, 0 = BELOW)
                 isMatch: true
             };
 
@@ -404,7 +368,7 @@
         tableBody.innerHTML = '';
         
         if (scanResults.length === 0) {
-            tableBody.innerHTML = `<tr><td colspan="5" class="empty-state">No matching setups found.</td></tr>`;
+            tableBody.innerHTML = `<tr><td colspan="6" class="empty-state">No matching setups found.</td></tr>`;
             return;
         }
 
@@ -417,24 +381,21 @@
                 return `<span class="${colorClass}">${sign}${val.toFixed(2)}%</span>`;
             };
 
-            const formatVal = (val) => {
-                return `<span>${val.toFixed(2)}%</span>`;
+            const formatWickTarget = (val) => {
+                return val === 1 ? `<span class="green">TRUE</span>` : `<span class="muted">FALSE</span>`;
             };
 
-            const formatStreak = (streakVal) => {
-                const count = Math.abs(streakVal);
-                const isGreen = streakVal > 0;
-                const colorClass = isGreen ? 'green' : 'red';
-                const label = isGreen ? 'Green' : 'Red';
-                return `<span class="${colorClass}"><strong>${count}</strong> ${label}</span>`;
+            const formatSMAPos = (val) => {
+                return val === 1 ? `<span class="green">ABOVE</span>` : `<span class="red">BELOW</span>`;
             };
 
             tr.innerHTML = `
                 <td><strong>${row.symbol}</strong></td>
                 <td>${formatPct(row.curr_price_chg)}</td>
+                <td>${formatPct(row.prev_price_chg)}</td>
                 <td>${formatPct(row.curr_vol_chg)}</td>
-                <td>${formatVal(row.bb_rate_chg)}</td>
-                <td>${formatStreak(row.streak)}</td>
+                <td>${formatWickTarget(row.prev_wick_target)}</td>
+                <td>${formatSMAPos(row.sma_pos)}</td>
             `;
             tableBody.appendChild(tr);
         });
