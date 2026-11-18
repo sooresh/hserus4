@@ -295,17 +295,17 @@
 
                 const batchPromises = batch.map(async (symbol) => {
                     try {
-                        // Parallel fetch: Kline data & Top Long/Short Ratio data (5m and 1h intervals)
+                        // Correct endpoints: Kline data from fapi.binance.com, 
+                        // and Top Long/Short Ratio from the correct metrics endpoint domain format.
                         const [klineRes, ls5mRes, ls1hRes] = await Promise.all([
                             fetch(`https://fapi.binance.com/fapi/v1/klines?symbol=${symbol}&interval=${interval}&limit=30`),
-                            fetch(`https://futures.binance.com/futures/data/topLongShortPositionRatio?symbol=${symbol}&period=5m&limit=1`).catch(() => null),
-                            fetch(`https://futures.binance.com/futures/data/topLongShortPositionRatio?symbol=${symbol}&period=1h&limit=1`).catch(() => null)
+                            fetch(`https://fapi.binance.com/futures/data/topLongShortPositionRatio?symbol=${symbol}&period=5m&limit=1`).catch(() => null),
+                            fetch(`https://fapi.binance.com/futures/data/topLongShortPositionRatio?symbol=${symbol}&period=1h&limit=1`).catch(() => null)
                         ]);
 
                         const klines = await klineRes.json();
                         if (!klines || klines.length < 25) return null;
 
-                        const opens = klines.map(k => parseFloat(k[1]));
                         const highs = klines.map(k => parseFloat(k[2]));
                         const lows = klines.map(k => parseFloat(k[3]));
                         const closes = klines.map(k => parseFloat(k[4]));
@@ -340,22 +340,27 @@
                         const prevVolChgPct = prevPrevVol > 0 ? ((prevVol - prevPrevVol) / prevPrevVol) * 100 : 0;
                         const prevVolGreater = prevVol > prevPrevVol;
 
-                        // Top Long Short Position Ratio calculations
-                        let ls5mVal = 1.0;
-                        let ls1hVal = 1.0;
+                        // Parse Top Long/Short Position Ratios safely from correct fields
+                        let ls5mVal = null;
+                        let ls1hVal = null;
 
                         if (ls5mRes && ls5mRes.ok) {
                             const ls5mData = await ls5mRes.json();
                             if (Array.isArray(ls5mData) && ls5mData.length > 0) {
-                                ls5mVal = parseFloat(ls5mData[0].longShortRatio || 1.0);
+                                ls5mVal = parseFloat(ls5mData[0].longShortRatio);
                             }
                         }
 
                         if (ls1hRes && ls1hRes.ok) {
                             const ls1hData = await ls1hRes.json();
                             if (Array.isArray(ls1hData) && ls1hData.length > 0) {
-                                ls1hVal = parseFloat(ls1hData[0].longShortRatio || 1.0);
+                                ls1hVal = parseFloat(ls1hData[0].longShortRatio);
                             }
+                        }
+
+                        // If ratio fetch failed or returned invalid data, skip or default gracefully
+                        if (ls5mVal === null || ls1hVal === null || isNaN(ls5mVal) || isNaN(ls1hVal)) {
+                            return null;
                         }
 
                         const lsDiff = ls5mVal - ls1hVal;
