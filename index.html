@@ -5,120 +5,144 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>hserus4</title>
     <style>
+        :root {
+            --bg-primary: #0b0e11;
+            --bg-secondary: #181a20;
+            --bg-hover: #2b3139;
+            --text-primary: #eaecef;
+            --text-secondary: #848e9c;
+            --accent: #fcd535;
+            --accent-hover: #e5c028;
+            --green: #0ecb81;
+            --red: #f6465d;
+            --border: #2b3139;
+        }
+
         * {
             box-sizing: border-box;
             margin: 0;
             padding: 0;
-            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Oxygen, Ubuntu, Cantarell, sans-serif;
         }
 
         body {
-            background-color: #12161c;
-            color: #eaecef;
+            background-color: var(--bg-primary);
+            color: var(--text-primary);
             padding: 20px;
+            display: flex;
+            justify-content: center;
         }
 
         .container {
-            max-width: 1250px;
-            margin: 0 auto;
+            width: 100%;
+            max-width: 1050px;
         }
 
-        header {
+        /* Header & Controls */
+        .header {
+            background-color: var(--bg-secondary);
+            padding: 20px;
+            border-radius: 8px;
+            border: 1px solid var(--border);
             display: flex;
+            flex-wrap: wrap;
             justify-content: space-between;
             align-items: center;
-            margin-bottom: 20px;
-            background-color: #1e2329;
-            padding: 15px 20px;
-            border-radius: 8px;
-            box-shadow: 0 4px 6px rgba(0,0,0,0.3);
+            gap: 15px;
+            margin-bottom: 16px;
         }
 
-        h1 {
-            font-size: 1.3rem;
-            color: #f0b90b;
+        .title-group h1 {
+            font-size: 1.25rem;
+            font-weight: 600;
+            color: var(--text-primary);
+        }
+
+        .title-group p {
+            font-size: 0.8rem;
+            color: var(--text-secondary);
+            margin-top: 4px;
         }
 
         .controls {
             display: flex;
-            gap: 15px;
             align-items: center;
-        }
-
-        label {
-            font-size: 0.9rem;
-            color: #848e9c;
+            gap: 12px;
         }
 
         select, button {
-            background-color: #2b313a;
-            color: #eaecef;
-            border: 1px solid #474d57;
             padding: 8px 14px;
             border-radius: 4px;
+            font-size: 0.9rem;
+            font-weight: 600;
             cursor: pointer;
             outline: none;
-            font-size: 0.9rem;
+            transition: all 0.2s;
         }
 
-        select:focus, button:hover {
-            border-color: #f0b90b;
+        select {
+            background-color: var(--bg-primary);
+            color: var(--text-primary);
+            border: 1px solid var(--border);
+        }
+
+        select:focus {
+            border-color: var(--accent);
         }
 
         button {
-            background-color: #f0b90b;
-            color: #000;
-            font-weight: bold;
-            transition: background 0.2s;
+            background-color: var(--accent);
+            color: #0b0e11;
+            border: none;
         }
 
-        button:hover {
-            background-color: #d8a407;
+        button:hover:not(:disabled) {
+            background-color: var(--accent-hover);
         }
 
         button:disabled {
-            background-color: #474d57;
-            color: #848e9c;
+            opacity: 0.5;
             cursor: not-allowed;
         }
 
         /* Progress Bar */
         .progress-container {
-            margin-bottom: 20px;
-            background-color: #1e2329;
-            padding: 15px;
+            background-color: var(--bg-secondary);
+            padding: 12px 20px;
             border-radius: 8px;
+            border: 1px solid var(--border);
+            margin-bottom: 16px;
         }
 
         .progress-info {
             display: flex;
             justify-content: space-between;
             font-size: 0.85rem;
+            color: var(--text-secondary);
             margin-bottom: 8px;
-            color: #848e9c;
         }
 
         .progress-bar-bg {
             width: 100%;
-            height: 8px;
-            background-color: #2b313a;
-            border-radius: 4px;
+            height: 6px;
+            background-color: var(--bg-primary);
+            border-radius: 3px;
             overflow: hidden;
         }
 
         .progress-bar-fill {
             height: 100%;
             width: 0%;
-            background-color: #f0b90b;
-            transition: width 0.15s ease;
+            background-color: var(--accent);
+            transition: width 0.2s ease;
         }
 
-        /* Table Styles */
+        /* Dashboard Table */
         .table-container {
-            background-color: #1e2329;
+            background-color: var(--bg-secondary);
             border-radius: 8px;
+            border: 1px solid var(--border);
             overflow-x: auto;
-            box-shadow: 0 4px 6px rgba(0,0,0,0.3);
         }
 
         table {
@@ -128,14 +152,14 @@
         }
 
         th, td {
-            padding: 12px 16px;
-            border-bottom: 1px solid #2b313a;
-            font-size: 0.9rem;
+            padding: 14px 18px;
+            border-bottom: 1px solid var(--border);
+            white-space: nowrap;
         }
 
         th {
-            background-color: #181a20;
-            color: #848e9c;
+            font-size: 0.82rem;
+            color: var(--text-secondary);
             font-weight: 600;
             user-select: none;
         }
@@ -145,75 +169,115 @@
         }
 
         th.sortable:hover {
-            color: #f0b90b;
+            color: var(--text-primary);
+            background-color: var(--bg-hover);
         }
 
-        tr:hover {
-            background-color: #2b313a;
+        .sort-icon {
+            display: inline-block;
+            margin-left: 5px;
+            font-size: 0.75rem;
         }
 
-        .text-green { color: #0ecb81; }
-        .text-red { color: #f6465d; }
-        
-        .badge-true {
-            background-color: rgba(14, 203, 129, 0.15);
-            color: #0ecb81;
-            padding: 2px 8px;
+        tbody tr:hover {
+            background-color: var(--bg-hover);
+        }
+
+        tbody tr:last-child td {
+            border-bottom: none;
+        }
+
+        .symbol-link {
+            color: var(--text-primary);
+            text-decoration: none;
+            font-weight: 600;
+        }
+
+        .symbol-link:hover {
+            color: var(--accent);
+        }
+
+        .pos { color: var(--green); font-weight: 600; }
+        .neg { color: var(--red); font-weight: 600; }
+
+        .badge {
+            display: inline-block;
+            padding: 3px 10px;
             border-radius: 4px;
-            font-weight: bold;
             font-size: 0.8rem;
+            font-weight: 700;
         }
-        .badge-false {
-            color: #848e9c;
+
+        .badge-yes {
+            background-color: rgba(14, 203, 129, 0.15);
+            color: var(--green);
+        }
+
+        .badge-no {
+            background-color: rgba(132, 142, 156, 0.15);
+            color: var(--text-secondary);
         }
 
         .empty-state {
             text-align: center;
-            padding: 40px;
-            color: #848e9c;
+            padding: 40px 20px;
+            color: var(--text-secondary);
+            font-size: 0.9rem;
         }
     </style>
 </head>
 <body>
 
 <div class="container">
-    <header>
-        <h1>hserus4</h1>
+    <!-- Header -->
+    <div class="header">
+        <div class="title-group">
+            <h1>hserus4</h1>
+            <p>Top 250  &bull; Batch Size: 10</p>
+        </div>
         <div class="controls">
-            <label for="timeframe">TF:</label>
-            <select id="timeframe">
-                <option value="1h" selected>1h</option>
-                <option value="4h">4h</option>
+            <select id="timeframeSelect" aria-label="Timeframe">
+                <option value="1h" selected>1 Hour (1h)</option>
+                <option value="4h">4 Hour (4h)</option>
             </select>
-            <button id="scanBtn" onclick="startScan()">Scan Now</button>
-        </div>
-    </header>
-
-    <div class="progress-container">
-        <div class="progress-info">
-            <span id="progressText">Status: Ready</span>
-            <span id="progressCount">0 / 250</span>
-        </div>
-        <div class="progress-bar-bg">
-            <div id="progressBar" class="progress-bar-fill"></div>
+            <button id="scanBtn">Start Scan</button>
         </div>
     </div>
 
+    <!-- Progress Indicator -->
+    <div class="progress-container">
+        <div class="progress-info">
+            <span id="statusText">Ready to scan</span>
+            <span id="countText">0 / 250 (0%)</span>
+        </div>
+        <div class="progress-bar-bg">
+            <div class="progress-bar-fill" id="progressBar"></div>
+        </div>
+    </div>
+
+    <!-- Results Table -->
     <div class="table-container">
         <table>
             <thead>
                 <tr>
-                    <th>Symbol</th>
-                    <th class="sortable" onclick="sortTable('priceChg')">Price Chg % ⇕</th>
-                    <th class="sortable" onclick="sortTable('currVolChg')">Curr Vol Chg % ⇕</th>
-                    <th class="sortable" onclick="sortTable('prevVolChg')">Prev Vol Chg % ⇕</th>
-                    <th class="sortable" onclick="sortTable('prevVolGreater')">Prev > Prev-Prev Vol ⇕</th>
-                    <th class="sortable" onclick="sortTable('lsDiff')">L/S Ratio Diff (5m - 1h) ⇕</th>
+                    <th>SYM</th>
+                    <th class="sortable" data-sort="currPriceChg" title="Current candle price change (%)">
+                        CUR PRC % <span class="sort-icon" id="sort-currPriceChg">⇅</span>
+                    </th>
+                    <th class="sortable" data-sort="prevPriceChg" title="Previous candle price change (%)">
+                        PRV PRC % <span class="sort-icon" id="sort-prevPriceChg">⇅</span>
+                    </th>
+                    <th class="sortable" data-sort="prevVolChg" title="Previous candle volume change (%)">
+                        PRV VOL % <span class="sort-icon" id="sort-prevVolChg">⇅</span>
+                    </th>
+                    <th class="sortable" data-sort="outsideBB" title="Is current candle close outside Bollinger Bands (20, 2)?">
+                        BB OUT <span class="sort-icon" id="sort-outsideBB">⇅</span>
+                    </th>
                 </tr>
             </thead>
-            <tbody id="resultsTable">
+            <tbody id="resultsBody">
                 <tr>
-                    <td colspan="6" class="empty-state">Click "Scan Now".</td>
+                    <td colspan="5" class="empty-state">Select a timeframe and click "Start Scan" to begin.</td>
                 </tr>
             </tbody>
         </table>
@@ -221,253 +285,335 @@
 </div>
 
 <script>
+    const BASE_URL = 'https://fapi.binance.com';
+    const BATCH_SIZE = 10;
+    const TOP_N = 250;
+
+    // State
     let matchedResults = [];
-    let currentSortColumn = '';
-    let currentSortAsc = false;
+    let currentSort = { column: null, asc: false };
+    let isScanning = false;
 
-    // Technical Analysis Helper: ATR (14)
-    function calculateATR(highs, lows, closes, period = 14) {
-        let trs = [];
-        for (let i = 0; i < highs.length; i++) {
-            if (i === 0) {
-                trs.push(highs[i] - lows[i]);
-            } else {
-                let tr = Math.max(
-                    highs[i] - lows[i],
-                    Math.abs(highs[i] - closes[i - 1]),
-                    Math.abs(lows[i] - closes[i - 1])
-                );
-                trs.push(tr);
-            }
+    // DOM Elements
+    const timeframeSelect = document.getElementById('timeframeSelect');
+    const scanBtn = document.getElementById('scanBtn');
+    const statusText = document.getElementById('statusText');
+    const countText = document.getElementById('countText');
+    const progressBar = document.getElementById('progressBar');
+    const resultsBody = document.getElementById('resultsBody');
+
+    // Event Listeners
+    scanBtn.addEventListener('click', startScan);
+    timeframeSelect.addEventListener('change', () => {
+        if (!isScanning) startScan();
+    });
+
+    document.querySelectorAll('th.sortable').forEach(th => {
+        th.addEventListener('click', () => {
+            const col = th.getAttribute('data-sort');
+            handleSort(col);
+        });
+    });
+
+    const sleep = (ms) => new Promise(resolve => setTimeout(resolve, ms));
+
+    // Fetch Top 250 Active USDT Perpetuals by 24h Quote Volume
+    async function getTop250Symbols() {
+        const [infoRes, tickerRes] = await Promise.all([
+            fetch(`${BASE_URL}/fapi/v1/exchangeInfo`),
+            fetch(`${BASE_URL}/fapi/v1/ticker/24hr`)
+        ]);
+
+        if (!infoRes.ok || !tickerRes.ok) {
+            throw new Error('Failed to fetch exchange metadata from Binance.');
         }
 
-        let atr = [];
-        for (let i = 0; i < trs.length; i++) {
-            if (i < period - 1) {
-                atr.push(null);
-                continue;
-            }
-            let sum = 0;
-            for (let j = 0; j < period; j++) {
-                sum += trs[i - j];
-            }
-            atr.push(sum / period);
+        const infoData = await infoRes.json();
+        const tickerData = await tickerRes.json();
+
+        const validPerps = new Set(
+            infoData.symbols
+                .filter(s => s.contractType === 'PERPETUAL' && s.quoteAsset === 'USDT' && s.status === 'TRADING')
+                .map(s => s.symbol)
+        );
+
+        return tickerData
+            .filter(t => validPerps.has(t.symbol))
+            .sort((a, b) => parseFloat(b.quoteVolume) - parseFloat(a.quoteVolume))
+            .slice(0, TOP_N)
+            .map(t => t.symbol);
+    }
+
+    // Calculate Wilder's ATR(14) up to a target candle index
+    function calculateATRAt(candles, targetIndex, period = 14) {
+        if (targetIndex < period) return null;
+
+        const trueRanges = [];
+        for (let i = 1; i <= targetIndex; i++) {
+            const high = candles[i].high;
+            const low = candles[i].low;
+            const prevClose = candles[i - 1].close;
+
+            const tr = Math.max(
+                high - low,
+                Math.abs(high - prevClose),
+                Math.abs(low - prevClose)
+            );
+            trueRanges.push(tr);
         }
+
+        let atr = trueRanges.slice(0, period).reduce((a, b) => a + b, 0) / period;
+
+        for (let i = period; i < trueRanges.length; i++) {
+            atr = ((atr * (period - 1)) + trueRanges[i]) / period;
+        }
+
         return atr;
     }
 
-    // Main Scanning Process
+    // Calculate Bollinger Bands (20, 2) for the current candle
+    function isOutsideBollingerBands(candles, period = 20, multiplier = 2) {
+        if (candles.length < period) return false;
+        const slice = candles.slice(candles.length - period);
+        const closes = slice.map(c => c.close);
+
+        const sma = closes.reduce((acc, val) => acc + val, 0) / period;
+        const variance = closes.reduce((acc, val) => acc + Math.pow(val - sma, 2), 0) / period;
+        const stdDev = Math.sqrt(variance);
+
+        const upperBand = sma + (multiplier * stdDev);
+        const lowerBand = sma - (multiplier * stdDev);
+        const currentClose = candles[candles.length - 1].close;
+
+        return currentClose > upperBand || currentClose < lowerBand;
+    }
+
+    // Fetch Top Trader Long/Short Position Ratio for 1h and 5m
+    async function fetchTopLongShortRatios(symbol) {
+        const [res1h, res5m] = await Promise.all([
+            fetch(`${BASE_URL}/futures/data/topLongShortPositionRatio?symbol=${symbol}&contractType=PERPETUAL&period=1h&limit=1`),
+            fetch(`${BASE_URL}/futures/data/topLongShortPositionRatio?symbol=${symbol}&contractType=PERPETUAL&period=5m&limit=1`)
+        ]);
+
+        if (!res1h.ok || !res5m.ok) return null;
+
+        const data1h = await res1h.json();
+        const data5m = await res5m.json();
+
+        if (!Array.isArray(data1h) || data1h.length === 0 || !Array.isArray(data5m) || data5m.length === 0) {
+            return null;
+        }
+
+        return {
+            ratio1h: parseFloat(data1h[data1h.length - 1].longShortRatio),
+            ratio5m: parseFloat(data5m[data5m.length - 1].longShortRatio)
+        };
+    }
+
+    // Evaluate a single symbol against all 5 sequential conditions
+    async function evaluateSymbol(symbol, interval) {
+        try {
+            // Fetch 50 candles to comfortably compute Wilder's ATR(14) and BB(20)
+            const res = await fetch(`${BASE_URL}/fapi/v1/klines?symbol=${symbol}&interval=${interval}&limit=50`);
+            if (!res.ok) return null;
+
+            const rawKlines = await res.json();
+            if (!Array.isArray(rawKlines) || rawKlines.length < 25) return null;
+
+            const candles = rawKlines.map(k => ({
+                open: parseFloat(k[1]),
+                high: parseFloat(k[2]),
+                low: parseFloat(k[3]),
+                close: parseFloat(k[4]),
+                volume: parseFloat(k[5])
+            }));
+
+            const currIdx = candles.length - 1;
+            const prevIdx = candles.length - 2;
+            const prevPrevIdx = candles.length - 3;
+
+            const curr = candles[currIdx];
+            const prev = candles[prevIdx];
+            const prevPrev = candles[prevPrevIdx];
+
+            if (curr.open === 0 || prev.open === 0 || prevPrev.volume === 0) return null;
+
+            // --- CONDITION 1: Previous candle volume > previous-previous candle volume ---
+            if (prev.volume <= prevPrev.volume) return null;
+
+            // --- CONDITION 2: Abs value of previous candle close chg >= 1% ---
+            const prevPriceChgPct = ((prev.close - prev.open) / prev.open) * 100;
+            if (Math.abs(prevPriceChgPct) < 1.0) return null;
+
+            // --- CONDITION 3: Abs current candle close chg < Abs previous candle close chg / 2 ---
+            const currPriceChgPct = ((curr.close - curr.open) / curr.open) * 100;
+            if (Math.abs(currPriceChgPct) >= Math.abs(prevPriceChgPct) / 2) return null;
+
+            // --- CONDITION 4: Previous candle length > ATR(14) ---
+            const prevAtr14 = calculateATRAt(candles, prevIdx, 14);
+            const prevCandleLength = prev.high - prev.low;
+            if (prevAtr14 === null || prevCandleLength <= prevAtr14) return null;
+
+            // --- CONDITION 5: Top Trader Long/Short Position Ratio (1h vs 5m) based on prev candle color ---
+            // Ignore exact doji candles where prev.close === prev.open
+            if (prev.close === prev.open) return null;
+
+            const ratios = await fetchTopLongShortRatios(symbol);
+            if (!ratios || isNaN(ratios.ratio1h) || isNaN(ratios.ratio5m)) return null;
+
+            const isPrevGreen = prev.close > prev.open;
+            if (isPrevGreen) {
+                if (!(ratios.ratio1h > ratios.ratio5m)) return null;
+            } else {
+                if (!(ratios.ratio1h < ratios.ratio5m)) return null;
+            }
+
+            // --- DASHBOARD METRICS ---
+            const prevVolChgPct = ((prev.volume - prevPrev.volume) / prevPrev.volume) * 100;
+            const outsideBB = isOutsideBollingerBands(candles, 20, 2) ? 1 : 0;
+
+            return {
+                symbol,
+                currPriceChg: currPriceChgPct,
+                prevPriceChg: prevPriceChgPct,
+                prevVolChg: prevVolChgPct,
+                outsideBB
+            };
+        } catch (err) {
+            console.warn(`Error scanning ${symbol}:`, err);
+            return null;
+        }
+    }
+
+    // Main Scanning Workflow
     async function startScan() {
-        const scanBtn = document.getElementById('scanBtn');
-        const timeframeSelect = document.getElementById('timeframe');
-        const progressBar = document.getElementById('progressBar');
-        const progressText = document.getElementById('progressText');
-        const progressCount = document.getElementById('progressCount');
-        const resultsTable = document.getElementById('resultsTable');
+        if (isScanning) return;
+        isScanning = true;
+        scanBtn.disabled = true;
+        timeframeSelect.disabled = true;
+        matchedResults = [];
+        currentSort = { column: null, asc: false };
+        updateSortIcons();
 
         const interval = timeframeSelect.value;
-
-        // UI Reset
-        scanBtn.disabled = true;
-        matchedResults = [];
-        resultsTable.innerHTML = '';
-        progressBar.style.width = '0%';
-        progressText.innerText = 'Fetching top 250 USDT perpetual futures by volume...';
-        progressCount.innerText = '0 / 250';
+        resultsBody.innerHTML = `<tr><td colspan="5" class="empty-state">Fetching top 250 active USDT perpetual symbols...</td></tr>`;
+        updateProgress(0, TOP_N, 'Fetching symbol list...');
 
         try {
-            const tickerResponse = await fetch('https://fapi.binance.com/fapi/v1/ticker/24hr');
-            const tickers = await tickerResponse.json();
+            const symbols = await getTop250Symbols();
+            const total = symbols.length;
+            resultsBody.innerHTML = `<tr><td colspan="5" class="empty-state">Scanning in progress... Matches will appear live.</td></tr>`;
 
-            const top250Symbols = tickers
-                .filter(t => t.symbol.endsWith('USDT'))
-                .sort((a, b) => parseFloat(b.quoteVolume) - parseFloat(a.quoteVolume))
-                .slice(0, 250)
-                .map(t => t.symbol);
+            // Process in batches of 10
+            for (let i = 0; i < total; i += BATCH_SIZE) {
+                const batch = symbols.slice(i, i + BATCH_SIZE);
+                const batchPromises = batch.map(sym => evaluateSymbol(sym, interval));
+                const batchResults = await Promise.all(batchPromises);
 
-            const batchSize = 10;
-            const totalSymbols = top250Symbols.length;
-
-            progressText.innerText = 'Scanning symbols...';
-
-            for (let i = 0; i < totalSymbols; i += batchSize) {
-                const batch = top250Symbols.slice(i, i + batchSize);
-
-                const batchPromises = batch.map(async (symbol) => {
-                    try {
-                        // Correct endpoints: Kline data from fapi.binance.com, 
-                        // and Top Long/Short Ratio from the correct metrics endpoint domain format.
-                        const [klineRes, ls5mRes, ls1hRes] = await Promise.all([
-                            fetch(`https://fapi.binance.com/fapi/v1/klines?symbol=${symbol}&interval=${interval}&limit=30`),
-                            fetch(`https://fapi.binance.com/futures/data/topLongShortPositionRatio?symbol=${symbol}&period=5m&limit=1`).catch(() => null),
-                            fetch(`https://fapi.binance.com/futures/data/topLongShortPositionRatio?symbol=${symbol}&period=1h&limit=1`).catch(() => null)
-                        ]);
-
-                        const klines = await klineRes.json();
-                        if (!klines || klines.length < 25) return null;
-
-                        const highs = klines.map(k => parseFloat(k[2]));
-                        const lows = klines.map(k => parseFloat(k[3]));
-                        const closes = klines.map(k => parseFloat(k[4]));
-                        const volumes = klines.map(k => parseFloat(k[5]));
-
-                        const currIdx = klines.length - 1;
-                        const prevIdx = currIdx - 1;
-                        const prevPrevIdx = currIdx - 2;
-
-                        const currClose = closes[currIdx];
-                        const prevClose = closes[prevIdx];
-                        const currHigh = highs[currIdx];
-                        const currLow = lows[currIdx];
-                        const currVol = volumes[currIdx];
-                        const prevVol = volumes[prevIdx];
-                        const prevPrevVol = volumes[prevPrevIdx];
-
-                        // --- Condition (1): Abs value of Close chg percent of current candle > 2% ---
-                        const currCloseChgPct = ((currClose - prevClose) / prevClose) * 100;
-                        if (Math.abs(currCloseChgPct) <= 2.0) return null;
-
-                        // --- Condition (2): Current candle length >= 1.5 * ATR 14 ---
-                        const atrArr = calculateATR(highs, lows, closes, 14);
-                        const currATR = atrArr[currIdx];
-                        if (currATR === null) return null;
-
-                        const currLength = currHigh - currLow;
-                        if (!(currLength >= 1.5 * currATR)) return null;
-
-                        // --- Dashboard Metrics Calculation ---
-                        const currVolChgPct = prevVol > 0 ? ((currVol - prevVol) / prevVol) * 100 : 0;
-                        const prevVolChgPct = prevPrevVol > 0 ? ((prevVol - prevPrevVol) / prevPrevVol) * 100 : 0;
-                        const prevVolGreater = prevVol > prevPrevVol;
-
-                        // Parse Top Long/Short Position Ratios safely from correct fields
-                        let ls5mVal = null;
-                        let ls1hVal = null;
-
-                        if (ls5mRes && ls5mRes.ok) {
-                            const ls5mData = await ls5mRes.json();
-                            if (Array.isArray(ls5mData) && ls5mData.length > 0) {
-                                ls5mVal = parseFloat(ls5mData[0].longShortRatio);
-                            }
-                        }
-
-                        if (ls1hRes && ls1hRes.ok) {
-                            const ls1hData = await ls1hRes.json();
-                            if (Array.isArray(ls1hData) && ls1hData.length > 0) {
-                                ls1hVal = parseFloat(ls1hData[0].longShortRatio);
-                            }
-                        }
-
-                        // If ratio fetch failed or returned invalid data, skip or default gracefully
-                        if (ls5mVal === null || ls1hVal === null || isNaN(ls5mVal) || isNaN(ls1hVal)) {
-                            return null;
-                        }
-
-                        const lsDiff = ls5mVal - ls1hVal;
-
-                        return {
-                            symbol: symbol,
-                            priceChg: currCloseChgPct,
-                            currVolChg: currVolChgPct,
-                            prevVolChg: prevVolChgPct,
-                            prevVolGreater: prevVolGreater,
-                            lsDiff: lsDiff
-                        };
-
-                    } catch (err) {
-                        console.error(`Error scanning ${symbol}:`, err);
-                        return null;
+                let foundNew = false;
+                batchResults.forEach(res => {
+                    if (res) {
+                        matchedResults.push(res);
+                        foundNew = true;
                     }
                 });
 
-                const batchResults = await Promise.all(batchPromises);
+                const scannedCount = Math.min(i + BATCH_SIZE, total);
+                updateProgress(
+                    scannedCount,
+                    total,
+                    `Scanning [${interval}] batch ${Math.ceil(scannedCount / BATCH_SIZE)}/${Math.ceil(total / BATCH_SIZE)}...`
+                );
 
-                batchResults.forEach(res => {
-                    if (res !== null) matchedResults.push(res);
-                });
+                if (foundNew) {
+                    renderTable();
+                }
 
-                // Update Progress UI
-                const scannedCount = Math.min(i + batchSize, totalSymbols);
-                const percent = (scannedCount / totalSymbols) * 100;
-                progressBar.style.width = `${percent}%`;
-                progressCount.innerText = `${scannedCount} / ${totalSymbols}`;
-
-                renderTable();
+                // Pause briefly between batches to respect rate limits
+                if (scannedCount < total) {
+                    await sleep(180);
+                }
             }
 
-            progressText.innerText = 'Scan Complete!';
-
+            updateProgress(total, total, `Scan complete (${interval}) • ${matchedResults.length} match(es) found`);
+            if (matchedResults.length === 0) {
+                resultsBody.innerHTML = `<tr><td colspan="5" class="empty-state">No symbols matched all 5 conditions on the ${interval} timeframe.</td></tr>`;
+            }
         } catch (error) {
-            console.error('Scan Error:', error);
-            progressText.innerText = 'Scan failed. Check console.';
+            statusText.textContent = `Error: ${error.message}`;
+            resultsBody.innerHTML = `<tr><td colspan="5" class="empty-state">Failed to connect to Binance API. Check network or CORS settings.</td></tr>`;
         } finally {
+            isScanning = false;
             scanBtn.disabled = false;
+            timeframeSelect.disabled = false;
         }
     }
 
-    // Render Table & Sorting Logic
-    function renderTable() {
-        const resultsTable = document.getElementById('resultsTable');
-
-        if (matchedResults.length === 0) {
-            resultsTable.innerHTML = `<tr><td colspan="6" class="empty-state">No matching symbols found.</td></tr>`;
-            return;
-        }
-
-        let html = '';
-        matchedResults.forEach(item => {
-            const priceClass = item.priceChg >= 0 ? 'text-green' : 'text-red';
-            const priceSign = item.priceChg >= 0 ? '+' : '';
-            const currVolClass = item.currVolChg >= 0 ? 'text-green' : 'text-red';
-            const currVolSign = item.currVolChg >= 0 ? '+' : '';
-            const prevVolClass = item.prevVolChg >= 0 ? 'text-green' : 'text-red';
-            const prevVolSign = item.prevVolChg >= 0 ? '+' : '';
-
-            const volBadge = item.prevVolGreater 
-                ? '<span class="badge-true">TRUE</span>' 
-                : '<span class="badge-false">FALSE</span>';
-
-            const lsClass = item.lsDiff >= 0 ? 'text-green' : 'text-red';
-            const lsSign = item.lsDiff >= 0 ? '+' : '';
-
-            html += `
-                <tr>
-                    <td><strong>${item.symbol}</strong></td>
-                    <td class="${priceClass}">${priceSign}${item.priceChg.toFixed(2)}%</td>
-                    <td class="${currVolClass}">${currVolSign}${item.currVolChg.toFixed(1)}%</td>
-                    <td class="${prevVolClass}">${prevVolSign}${item.prevVolChg.toFixed(1)}%</td>
-                    <td>${volBadge}</td>
-                    <td class="${lsClass}">${lsSign}${item.lsDiff.toFixed(4)}</td>
-                </tr>
-            `;
-        });
-
-        resultsTable.innerHTML = html;
+    function updateProgress(current, total, message) {
+        const pct = Math.round((current / total) * 100);
+        statusText.textContent = message;
+        countText.textContent = `${current} / ${total} (${pct}%)`;
+        progressBar.style.width = `${pct}%`;
     }
 
-    function sortTable(column) {
+    function handleSort(column) {
         if (matchedResults.length === 0) return;
 
-        if (currentSortColumn === column) {
-            currentSortAsc = !currentSortAsc;
+        if (currentSort.column === column) {
+            currentSort.asc = !currentSort.asc;
         } else {
-            currentSortColumn = column;
-            currentSortAsc = false; // Default descending sort
+            currentSort.column = column;
+            currentSort.asc = false;
         }
 
         matchedResults.sort((a, b) => {
-            let valA = a[column];
-            let valB = b[column];
-
-            if (typeof valA === 'boolean') {
-                valA = valA ? 1 : 0;
-                valB = valB ? 1 : 0;
-            }
-
-            return currentSortAsc ? valA - valB : valB - valA;
+            return currentSort.asc ? a[column] - b[column] : b[column] - a[column];
         });
 
+        updateSortIcons();
         renderTable();
+    }
+
+    function updateSortIcons() {
+        document.querySelectorAll('.sort-icon').forEach(el => el.textContent = '⇅');
+        if (currentSort.column) {
+            const activeIcon = document.getElementById(`sort-${currentSort.column}`);
+            if (activeIcon) {
+                activeIcon.textContent = currentSort.asc ? '▲' : '▼';
+            }
+        }
+    }
+
+    function renderTable() {
+        if (matchedResults.length === 0) return;
+
+        resultsBody.innerHTML = matchedResults.map(item => {
+            const currPriceClass = item.currPriceChg >= 0 ? 'pos' : 'neg';
+            const currPriceSign = item.currPriceChg >= 0 ? '+' : '';
+
+            const prevPriceClass = item.prevPriceChg >= 0 ? 'pos' : 'neg';
+            const prevPriceSign = item.prevPriceChg >= 0 ? '+' : '';
+
+            const prevVolSign = item.prevVolChg >= 0 ? '+' : '';
+
+            const bbBadge = item.outsideBB === 1
+                ? `<span class="badge badge-yes">Yes</span>`
+                : `<span class="badge badge-no">No</span>`;
+
+            return `
+                <tr>
+                    <td>
+                        <a class="symbol-link" href="https://www.binance.com/en/futures/${item.symbol}" target="_blank" rel="noopener noreferrer">
+                            ${item.symbol}
+                        </a>
+                    </td>
+                    <td class="${currPriceClass}">${currPriceSign}${item.currPriceChg.toFixed(2)}%</td>
+                    <td class="${prevPriceClass}">${prevPriceSign}${item.prevPriceChg.toFixed(2)}%</td>
+                    <td class="pos">${prevVolSign}${item.prevVolChg.toFixed(2)}%</td>
+                    <td>${bbBadge}</td>
+                </tr>
+            `;
+        }).join('');
     }
 </script>
 
