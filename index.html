@@ -35,7 +35,7 @@
 
         .container {
             width: 100%;
-            max-width: 1050px;
+            max-width: 900px;
         }
 
         /* Header & Controls */
@@ -152,13 +152,13 @@
         }
 
         th, td {
-            padding: 14px 18px;
+            padding: 14px 20px;
             border-bottom: 1px solid var(--border);
             white-space: nowrap;
         }
 
         th {
-            font-size: 0.82rem;
+            font-size: 0.85rem;
             color: var(--text-secondary);
             font-weight: 600;
             user-select: none;
@@ -200,24 +200,6 @@
         .pos { color: var(--green); font-weight: 600; }
         .neg { color: var(--red); font-weight: 600; }
 
-        .badge {
-            display: inline-block;
-            padding: 3px 10px;
-            border-radius: 4px;
-            font-size: 0.8rem;
-            font-weight: 700;
-        }
-
-        .badge-yes {
-            background-color: rgba(14, 203, 129, 0.15);
-            color: var(--green);
-        }
-
-        .badge-no {
-            background-color: rgba(132, 142, 156, 0.15);
-            color: var(--text-secondary);
-        }
-
         .empty-state {
             text-align: center;
             padding: 40px 20px;
@@ -233,7 +215,7 @@
     <div class="header">
         <div class="title-group">
             <h1>hserus4</h1>
-            <p>Top 250  &bull; Batch Size: 10</p>
+            <p>Top &bull; Batch Size: 10</p>
         </div>
         <div class="controls">
             <select id="timeframeSelect" aria-label="Timeframe">
@@ -261,23 +243,17 @@
             <thead>
                 <tr>
                     <th>SYM</th>
-                    <th class="sortable" data-sort="currPriceChg" title="Current candle price change (%)">
-                        CUR PRC % <span class="sort-icon" id="sort-currPriceChg">⇅</span>
+                    <th class="sortable" data-sort="priceChg" title="Current candle price change (%)">
+                        PRC CHG % <span class="sort-icon" id="sort-priceChg">⇅</span>
                     </th>
-                    <th class="sortable" data-sort="prevPriceChg" title="Previous candle price change (%)">
-                        PRV PRC % <span class="sort-icon" id="sort-prevPriceChg">⇅</span>
-                    </th>
-                    <th class="sortable" data-sort="prevVolChg" title="Previous candle volume change (%)">
-                        PRV VOL % <span class="sort-icon" id="sort-prevVolChg">⇅</span>
-                    </th>
-                    <th class="sortable" data-sort="outsideBB" title="Is current candle close outside Bollinger Bands (20, 2)?">
-                        BB OUT <span class="sort-icon" id="sort-outsideBB">⇅</span>
+                    <th class="sortable" data-sort="volChg" title="Current candle volume change (%)">
+                        VOL CHG % <span class="sort-icon" id="sort-volChg">⇅</span>
                     </th>
                 </tr>
             </thead>
             <tbody id="resultsBody">
                 <tr>
-                    <td colspan="5" class="empty-state">Select a timeframe and click "Start Scan" to begin.</td>
+                    <td colspan="3" class="empty-state">Select a timeframe and click "Start Scan" to begin.</td>
                 </tr>
             </tbody>
         </table>
@@ -344,140 +320,80 @@
             .map(t => t.symbol);
     }
 
-    // Calculate Wilder's ATR(14) up to a target candle index
-    function calculateATRAt(candles, targetIndex, period = 14) {
-        if (targetIndex < period) return null;
-
-        const trueRanges = [];
-        for (let i = 1; i <= targetIndex; i++) {
-            const high = candles[i].high;
-            const low = candles[i].low;
-            const prevClose = candles[i - 1].close;
-
-            const tr = Math.max(
-                high - low,
-                Math.abs(high - prevClose),
-                Math.abs(low - prevClose)
-            );
-            trueRanges.push(tr);
-        }
-
-        let atr = trueRanges.slice(0, period).reduce((a, b) => a + b, 0) / period;
-
-        for (let i = period; i < trueRanges.length; i++) {
-            atr = ((atr * (period - 1)) + trueRanges[i]) / period;
-        }
-
-        return atr;
-    }
-
-    // Calculate Bollinger Bands (20, 2) for the current candle
-    function isOutsideBollingerBands(candles, period = 20, multiplier = 2) {
-        if (candles.length < period) return false;
-        const slice = candles.slice(candles.length - period);
-        const closes = slice.map(c => c.close);
-
-        const sma = closes.reduce((acc, val) => acc + val, 0) / period;
-        const variance = closes.reduce((acc, val) => acc + Math.pow(val - sma, 2), 0) / period;
-        const stdDev = Math.sqrt(variance);
-
-        const upperBand = sma + (multiplier * stdDev);
-        const lowerBand = sma - (multiplier * stdDev);
-        const currentClose = candles[candles.length - 1].close;
-
-        return currentClose > upperBand || currentClose < lowerBand;
-    }
-
-    // Fetch Top Trader Long/Short Position Ratio for 1h and 5m
-    async function fetchTopLongShortRatios(symbol) {
-        const [res1h, res5m] = await Promise.all([
-            fetch(`${BASE_URL}/futures/data/topLongShortPositionRatio?symbol=${symbol}&contractType=PERPETUAL&period=1h&limit=1`),
-            fetch(`${BASE_URL}/futures/data/topLongShortPositionRatio?symbol=${symbol}&contractType=PERPETUAL&period=5m&limit=1`)
-        ]);
-
-        if (!res1h.ok || !res5m.ok) return null;
-
-        const data1h = await res1h.json();
-        const data5m = await res5m.json();
-
-        if (!Array.isArray(data1h) || data1h.length === 0 || !Array.isArray(data5m) || data5m.length === 0) {
-            return null;
-        }
-
-        return {
-            ratio1h: parseFloat(data1h[data1h.length - 1].longShortRatio),
-            ratio5m: parseFloat(data5m[data5m.length - 1].longShortRatio)
-        };
-    }
-
     // Evaluate a single symbol against all 5 sequential conditions
     async function evaluateSymbol(symbol, interval) {
         try {
-            // Fetch 50 candles to comfortably compute Wilder's ATR(14) and BB(20)
-            const res = await fetch(`${BASE_URL}/fapi/v1/klines?symbol=${symbol}&interval=${interval}&limit=50`);
+            // Fetch 10 candles (only 6 needed: current + 4 previous + buffer)
+            const res = await fetch(`${BASE_URL}/fapi/v1/klines?symbol=${symbol}&interval=${interval}&limit=10`);
             if (!res.ok) return null;
 
             const rawKlines = await res.json();
-            if (!Array.isArray(rawKlines) || rawKlines.length < 25) return null;
+            if (!Array.isArray(rawKlines) || rawKlines.length < 5) return null;
 
             const candles = rawKlines.map(k => ({
                 open: parseFloat(k[1]),
-                high: parseFloat(k[2]),
-                low: parseFloat(k[3]),
                 close: parseFloat(k[4]),
                 volume: parseFloat(k[5])
             }));
 
-            const currIdx = candles.length - 1;
-            const prevIdx = candles.length - 2;
-            const prevPrevIdx = candles.length - 3;
+            const len = candles.length;
+            const curr = candles[len - 1];
+            const prev = candles[len - 2];
+            const prev4 = candles.slice(len - 5, len - 1); // 4 candles immediately preceding current
 
-            const curr = candles[currIdx];
-            const prev = candles[prevIdx];
-            const prevPrev = candles[prevPrevIdx];
+            if (curr.open === 0 || prev.volume === 0) return null;
 
-            if (curr.open === 0 || prev.open === 0 || prevPrev.volume === 0) return null;
+            // --- CONDITION 1: Current candle volume > previous candle volume ---
+            if (!(curr.volume > prev.volume)) return null;
 
-            // --- CONDITION 1: Previous candle volume > previous-previous candle volume ---
-            if (prev.volume <= prevPrev.volume) return null;
+            // Determine current candle color (ignore exact doji)
+            const isCurrRed = curr.close < curr.open;
+            const isCurrGreen = curr.close > curr.open;
+            if (!isCurrRed && !isCurrGreen) return null;
 
-            // --- CONDITION 2: Abs value of previous candle close chg >= 1% ---
-            const prevPriceChgPct = ((prev.close - prev.open) / prev.open) * 100;
-            if (Math.abs(prevPriceChgPct) < 1.0) return null;
-
-            // --- CONDITION 3: Abs current candle close chg < Abs previous candle close chg / 2 ---
-            const currPriceChgPct = ((curr.close - curr.open) / curr.open) * 100;
-            if (Math.abs(currPriceChgPct) >= Math.abs(prevPriceChgPct) / 2) return null;
-
-            // --- CONDITION 4: Previous candle length > ATR(14) ---
-            const prevAtr14 = calculateATRAt(candles, prevIdx, 14);
-            const prevCandleLength = prev.high - prev.low;
-            if (prevAtr14 === null || prevCandleLength <= prevAtr14) return null;
-
-            // --- CONDITION 5: Top Trader Long/Short Position Ratio (1h vs 5m) based on prev candle color ---
-            // Ignore exact doji candles where prev.close === prev.open
-            if (prev.close === prev.open) return null;
-
-            const ratios = await fetchTopLongShortRatios(symbol);
-            if (!ratios || isNaN(ratios.ratio1h) || isNaN(ratios.ratio5m)) return null;
-
-            const isPrevGreen = prev.close > prev.open;
-            if (isPrevGreen) {
-                if (!(ratios.ratio1h > ratios.ratio5m)) return null;
+            // --- CONDITION 2: Color count in previous 4 candles ---
+            // Red current -> at least 3 of prev 4 are green
+            // Green current -> at least 3 of prev 4 are red
+            if (isCurrRed) {
+                const greenCount = prev4.filter(c => c.close > c.open).length;
+                if (greenCount < 3) return null;
             } else {
-                if (!(ratios.ratio1h < ratios.ratio5m)) return null;
+                const redCount = prev4.filter(c => c.close < c.open).length;
+                if (redCount < 3) return null;
+            }
+
+            // --- CONDITION 3: Abs value of current candle close chg >= 0.7% ---
+            const currPriceChgPct = ((curr.close - curr.open) / curr.open) * 100;
+            if (!(Math.abs(currPriceChgPct) >= 0.7)) return null;
+
+            // --- CONDITION 4: Current close vs Previous open ---
+            // Red current -> close < prev.open
+            // Green current -> close > prev.open
+            if (isCurrRed) {
+                if (!(curr.close < prev.open)) return null;
+            } else {
+                if (!(curr.close > prev.open)) return null;
+            }
+
+            // --- CONDITION 5: Current close vs Min/Max of previous 4 opens ---
+            // Red current -> close < min(prev 4 opens)
+            // Green current -> close > max(prev 4 opens)
+            const prev4Opens = prev4.map(c => c.open);
+            if (isCurrRed) {
+                const minPrev4Open = Math.min(...prev4Opens);
+                if (!(curr.close < minPrev4Open)) return null;
+            } else {
+                const maxPrev4Open = Math.max(...prev4Opens);
+                if (!(curr.close > maxPrev4Open)) return null;
             }
 
             // --- DASHBOARD METRICS ---
-            const prevVolChgPct = ((prev.volume - prevPrev.volume) / prevPrev.volume) * 100;
-            const outsideBB = isOutsideBollingerBands(candles, 20, 2) ? 1 : 0;
+            const currVolChgPct = ((curr.volume - prev.volume) / prev.volume) * 100;
 
             return {
                 symbol,
-                currPriceChg: currPriceChgPct,
-                prevPriceChg: prevPriceChgPct,
-                prevVolChg: prevVolChgPct,
-                outsideBB
+                priceChg: currPriceChgPct,
+                volChg: currVolChgPct
             };
         } catch (err) {
             console.warn(`Error scanning ${symbol}:`, err);
@@ -496,13 +412,13 @@
         updateSortIcons();
 
         const interval = timeframeSelect.value;
-        resultsBody.innerHTML = `<tr><td colspan="5" class="empty-state">Fetching top 250 active USDT perpetual symbols...</td></tr>`;
+        resultsBody.innerHTML = `<tr><td colspan="3" class="empty-state">Fetching top 250 active USDT perpetual symbols...</td></tr>`;
         updateProgress(0, TOP_N, 'Fetching symbol list...');
 
         try {
             const symbols = await getTop250Symbols();
             const total = symbols.length;
-            resultsBody.innerHTML = `<tr><td colspan="5" class="empty-state">Scanning in progress... Matches will appear live.</td></tr>`;
+            resultsBody.innerHTML = `<tr><td colspan="3" class="empty-state">Scanning in progress... Matches will appear live.</td></tr>`;
 
             // Process in batches of 10
             for (let i = 0; i < total; i += BATCH_SIZE) {
@@ -529,19 +445,19 @@
                     renderTable();
                 }
 
-                // Pause briefly between batches to respect rate limits
+                // Brief pause between batches to prevent IP rate-limit blocks
                 if (scannedCount < total) {
-                    await sleep(180);
+                    await sleep(150);
                 }
             }
 
             updateProgress(total, total, `Scan complete (${interval}) • ${matchedResults.length} match(es) found`);
             if (matchedResults.length === 0) {
-                resultsBody.innerHTML = `<tr><td colspan="5" class="empty-state">No symbols matched all 5 conditions on the ${interval} timeframe.</td></tr>`;
+                resultsBody.innerHTML = `<tr><td colspan="3" class="empty-state">No symbols matched all 5 conditions on the ${interval} timeframe.</td></tr>`;
             }
         } catch (error) {
             statusText.textContent = `Error: ${error.message}`;
-            resultsBody.innerHTML = `<tr><td colspan="5" class="empty-state">Failed to connect to Binance API. Check network or CORS settings.</td></tr>`;
+            resultsBody.innerHTML = `<tr><td colspan="3" class="empty-state">Failed to connect to Binance API. Check network or CORS settings.</td></tr>`;
         } finally {
             isScanning = false;
             scanBtn.disabled = false;
@@ -588,17 +504,9 @@
         if (matchedResults.length === 0) return;
 
         resultsBody.innerHTML = matchedResults.map(item => {
-            const currPriceClass = item.currPriceChg >= 0 ? 'pos' : 'neg';
-            const currPriceSign = item.currPriceChg >= 0 ? '+' : '';
-
-            const prevPriceClass = item.prevPriceChg >= 0 ? 'pos' : 'neg';
-            const prevPriceSign = item.prevPriceChg >= 0 ? '+' : '';
-
-            const prevVolSign = item.prevVolChg >= 0 ? '+' : '';
-
-            const bbBadge = item.outsideBB === 1
-                ? `<span class="badge badge-yes">Yes</span>`
-                : `<span class="badge badge-no">No</span>`;
+            const priceClass = item.priceChg >= 0 ? 'pos' : 'neg';
+            const priceSign = item.priceChg >= 0 ? '+' : '';
+            const volSign = item.volChg >= 0 ? '+' : '';
 
             return `
                 <tr>
@@ -607,10 +515,8 @@
                             ${item.symbol}
                         </a>
                     </td>
-                    <td class="${currPriceClass}">${currPriceSign}${item.currPriceChg.toFixed(2)}%</td>
-                    <td class="${prevPriceClass}">${prevPriceSign}${item.prevPriceChg.toFixed(2)}%</td>
-                    <td class="pos">${prevVolSign}${item.prevVolChg.toFixed(2)}%</td>
-                    <td>${bbBadge}</td>
+                    <td class="${priceClass}">${priceSign}${item.priceChg.toFixed(2)}%</td>
+                    <td class="pos">${volSign}${item.volChg.toFixed(2)}%</td>
                 </tr>
             `;
         }).join('');
