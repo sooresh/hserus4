@@ -381,10 +381,10 @@
             const prev4Opens = prev4.map(c => c.open);
             if (isCurrRed) {
                 const minPrev4Open = Math.min(...prev4Opens);
-                if (!(curr.close < minPrev4Open)) return null;
+                if (!(curr.close > minPrev4Open)) return null;
             } else {
                 const maxPrev4Open = Math.max(...prev4Opens);
-                if (!(curr.close > maxPrev4Open)) return null;
+                if (!(curr.close < maxPrev4Open)) return null;
             }
 
             // --- DASHBOARD METRICS ---
