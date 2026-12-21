@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>hserus 4 trndcont</title>
+    <title>hserus 4</title>
     <style>
         :root {
             --bg-primary: #0b0e11;
@@ -35,7 +35,7 @@
 
         .container {
             width: 100%;
-            max-width: 1020px;
+            max-width: 1080px;
         }
 
         /* Header & Controls */
@@ -216,12 +216,11 @@
     <!-- Header -->
     <div class="header">
         <div class="title-group">
-            <h1>hserus 4 trndcont</h1>
-            <p>hserus 4</p>
+            <h1>hserus 4</h1>
+            <p>hserus 4 trndcont</p>
         </div>
         <div class="controls">
             <select id="timeframeSelect" aria-label="Timeframe">
-                <option value="15m">15 Mins (15m)</option>
                 <option value="1h" selected>1 Hour (1h)</option>
                 <option value="4h">4 Hour (4h)</option>
             </select>
@@ -247,19 +246,22 @@
                 <tr>
                     <th>SYM</th>
                     <th class="sortable" data-sort="priceChg" title="Current candle price change (%) on selected timeframe">
-                        PRC CHG % <span class="sort-icon" id="sort-priceChg">⇅</span>
+                        PRC % <span class="sort-icon" id="sort-priceChg">⇅</span>
                     </th>
                     <th class="sortable" data-sort="volChg" title="Current candle volume change (%) vs previous candle on selected timeframe">
-                        VOL CHG % <span class="sort-icon" id="sort-volChg">⇅</span>
+                        VOL % <span class="sort-icon" id="sort-volChg">⇅</span>
                     </th>
-                    <th class="sortable" data-sort="htfPrevPriceChg" title="Previous closed candle price change (%) on upper timeframe">
-                        HTF PRV % <span class="sort-icon" id="sort-htfPrevPriceChg">⇅</span>
+                    <th class="sortable" data-sort="countAboveAvg8" title="Count of latest 5 (15m) candles with volume > avg volume of previous 8 (15m) candles">
+                        15M &gt;AVG <span class="sort-icon" id="sort-countAboveAvg8">⇅</span>
+                    </th>
+                    <th class="sortable" data-sort="volRatio15m" title="Avg volume of latest 5 (15m) candles ÷ avg volume of previous 8 (15m) candles">
+                        15M RATIO <span class="sort-icon" id="sort-volRatio15m">⇅</span>
                     </th>
                 </tr>
             </thead>
             <tbody id="resultsBody">
                 <tr>
-                    <td colspan="4" class="empty-state">Select a timeframe and click "Start Scan" to begin.</td>
+                    <td colspan="5" class="empty-state">Select a timeframe and click "Start Scan" to begin.</td>
                 </tr>
             </tbody>
         </table>
@@ -270,12 +272,6 @@
     const BASE_URL = 'https://fapi.binance.com';
     const BATCH_SIZE = 10;
     const TOP_N = 300;
-
-    const UPPER_TF_MAP = {
-        '15m': '1h',
-        '1h': '4h',
-        '4h': '1d'
-    };
 
     // State
     let matchedResults = [];
@@ -305,7 +301,7 @@
 
     const sleep = (ms) => new Promise(resolve => setTimeout(resolve, ms));
 
-    // Fetch with basic 429/418 backoff handling
+    // Fetch with 429/418 Retry-After backoff
     async function fetchWithBackoff(url, retries = 2) {
         for (let attempt = 0; attempt <= retries; attempt++) {
             const res = await fetch(url);
@@ -349,13 +345,13 @@
             .map(t => t.symbol);
     }
 
-    // Evaluate a single symbol against both sequential conditions
+    // Evaluate a single symbol against all 3 sequential conditions
     async function evaluateSymbol(symbol, interval) {
         try {
-            const upperTf = UPPER_TF_MAP[interval];
-
-            // Fetch selected TF klines (limit=3)
-            const res = await fetchWithBackoff(`${BASE_URL}/fapi/v1/klines?symbol=${symbol}&interval=${interval}&limit=3`);
+            // Fetch selected TF klines (need current + previous)
+            const res = await fetchWithBackoff(
+                `${BASE_URL}/fapi/v1/klines?symbol=${symbol}&interval=${interval}&limit=3`
+            );
             if (!res) return null;
 
             const rawKlines = await res.json();
@@ -378,44 +374,39 @@
             // --- CONDITION 1: Current candle volume > previous candle volume ---
             if (!(curr.volume > prev.volume)) return null;
 
-            // Determine current candle color (ignore exact doji)
-            const isCurrRed = curr.close < curr.open;
-            const isCurrGreen = curr.close > curr.open;
-            if (!isCurrRed && !isCurrGreen) return null;
+            // --- CONDITION 2: Current candle change in price (%) > 1% ---
+            const priceChg = ((curr.close - curr.open) / curr.open) * 100;
+            if (!(priceChg > 1)) return null;
 
-            // --- CONDITION 2: Opposite color vs previous closed candle on upper TF ---
-            const htfRes = await fetchWithBackoff(`${BASE_URL}/fapi/v1/klines?symbol=${symbol}&interval=${upperTf}&limit=3`);
-            if (!htfRes) return null;
+            // --- CONDITION 3: On 15m interval, avg(latest 5 vols) > avg(previous 8 vols) ---
+            const res15m = await fetchWithBackoff(
+                `${BASE_URL}/fapi/v1/klines?symbol=${symbol}&interval=15m&limit=13`
+            );
+            if (!res15m) return null;
 
-            const htfKlines = await htfRes.json();
-            if (!Array.isArray(htfKlines) || htfKlines.length < 2) return null;
+            const klines15m = await res15m.json();
+            if (!Array.isArray(klines15m) || klines15m.length < 13) return null;
 
-            const htfPrevRaw = htfKlines[htfKlines.length - 2];
-            const htfPrev = {
-                open: parseFloat(htfPrevRaw[1]),
-                close: parseFloat(htfPrevRaw[4])
-            };
+            const vols15m = klines15m.map(k => parseFloat(k[5]));
+            const prev8Vols = vols15m.slice(0, 8);
+            const last5Vols = vols15m.slice(8, 13);
 
-            if (htfPrev.open === 0) return null;
+            const avgPrev8 = prev8Vols.reduce((sum, v) => sum + v, 0) / 8;
+            const avgLast5 = last5Vols.reduce((sum, v) => sum + v, 0) / 5;
 
-            const isHtfPrevGreen = htfPrev.close > htfPrev.open;
-            const isHtfPrevRed = htfPrev.close < htfPrev.open;
-            if (!isHtfPrevGreen && !isHtfPrevRed) return null;
-
-            if (isCurrRed && !isHtfPrevGreen) return null;
-            if (isCurrGreen && !isHtfPrevRed) return null;
+            if (avgPrev8 === 0 || !(avgLast5 > avgPrev8)) return null;
 
             // --- DASHBOARD METRICS ---
-            const priceChg = ((curr.close - curr.open) / curr.open) * 100;
             const volChg = ((curr.volume - prev.volume) / prev.volume) * 100;
-            const htfPrevPriceChg = ((htfPrev.close - htfPrev.open) / htfPrev.open) * 100;
+            const countAboveAvg8 = last5Vols.filter(v => v > avgPrev8).length;
+            const volRatio15m = avgLast5 / avgPrev8;
 
             return {
                 symbol,
                 priceChg,
                 volChg,
-                htfPrevPriceChg,
-                upperTf
+                countAboveAvg8,
+                volRatio15m
             };
         } catch (err) {
             console.warn(`Error scanning ${symbol}:`, err);
@@ -434,14 +425,13 @@
         updateSortIcons();
 
         const interval = timeframeSelect.value;
-        const upperTf = UPPER_TF_MAP[interval];
-        resultsBody.innerHTML = `<tr><td colspan="4" class="empty-state">Fetching top 300 active USDT perpetual symbols...</td></tr>`;
+        resultsBody.innerHTML = `<tr><td colspan="5" class="empty-state">Fetching top 300 active USDT perpetual symbols...</td></tr>`;
         updateProgress(0, TOP_N, 'Fetching symbol list...');
 
         try {
             const symbols = await getTop300Symbols();
             const total = symbols.length;
-            resultsBody.innerHTML = `<tr><td colspan="4" class="empty-state">Scanning in progress... Matches will appear live.</td></tr>`;
+            resultsBody.innerHTML = `<tr><td colspan="5" class="empty-state">Scanning in progress... Matches will appear live.</td></tr>`;
 
             for (let i = 0; i < total; i += BATCH_SIZE) {
                 const batch = symbols.slice(i, i + BATCH_SIZE);
@@ -462,7 +452,7 @@
                 updateProgress(
                     scannedCount,
                     total,
-                    `Scanning [${interval} / HTF ${upperTf}] • Batch ${batchNum}/${totalBatches} • ${matchedResults.length} match(es)`
+                    `Scanning [${interval}] • Batch ${batchNum}/${totalBatches} • ${matchedResults.length} match(es)`
                 );
 
                 if (foundNew) {
@@ -474,18 +464,13 @@
                 }
             }
 
-            updateProgress(
-                total,
-                total,
-                `Complete [${interval} / HTF ${upperTf}] • ${matchedResults.length} match(es) found`
-            );
-
+            updateProgress(total, total, `Complete [${interval}] • ${matchedResults.length} match(es) found`);
             if (matchedResults.length === 0) {
-                resultsBody.innerHTML = `<tr><td colspan="4" class="empty-state">No symbols matched all conditions on ${interval} (HTF: ${upperTf}).</td></tr>`;
+                resultsBody.innerHTML = `<tr><td colspan="5" class="empty-state">No symbols matched all conditions on ${interval}.</td></tr>`;
             }
         } catch (error) {
             statusText.textContent = `Error: ${error.message}`;
-            resultsBody.innerHTML = `<tr><td colspan="4" class="empty-state">Failed to connect to Binance API. Check network or CORS settings.</td></tr>`;
+            resultsBody.innerHTML = `<tr><td colspan="5" class="empty-state">Failed to connect to Binance API. Check network or CORS settings.</td></tr>`;
         } finally {
             isScanning = false;
             scanBtn.disabled = false;
@@ -532,11 +517,9 @@
         if (matchedResults.length === 0) return;
 
         resultsBody.innerHTML = matchedResults.map(item => {
-            const fmtPct = (val, title = '') => {
-                const cls = val >= 0 ? 'pos' : 'neg';
-                const sign = val >= 0 ? '+' : '';
-                return `<td class="${cls}" title="${title}">${sign}${val.toFixed(2)}%</td>`;
-            };
+            const priceClass = item.priceChg >= 0 ? 'pos' : 'neg';
+            const priceSign = item.priceChg >= 0 ? '+' : '';
+            const volSign = item.volChg >= 0 ? '+' : '';
 
             return `
                 <tr>
@@ -545,9 +528,10 @@
                             ${item.symbol}
                         </a>
                     </td>
-                    ${fmtPct(item.priceChg, 'Selected TF current candle price change')}
-                    ${fmtPct(item.volChg, 'Selected TF current candle volume change vs previous')}
-                    ${fmtPct(item.htfPrevPriceChg, `Upper TF (${item.upperTf}) previous closed candle price change`)}
+                    <td class="${priceClass}">${priceSign}${item.priceChg.toFixed(2)}%</td>
+                    <td class="pos">${volSign}${item.volChg.toFixed(2)}%</td>
+                    <td>${item.countAboveAvg8} / 5</td>
+                    <td class="pos">${item.volRatio15m.toFixed(2)}x</td>
                 </tr>
             `;
         }).join('');
