@@ -35,7 +35,7 @@
 
         .container {
             width: 100%;
-            max-width: 1220px;
+            max-width: 1420px;
         }
 
         /* Header & Controls */
@@ -154,13 +154,14 @@
         }
 
         th, td {
-            padding: 14px 16px;
+            padding: 12px 14px;
             border-bottom: 1px solid var(--border);
             white-space: nowrap;
+            font-size: 0.88rem;
         }
 
         th {
-            font-size: 0.82rem;
+            font-size: 0.78rem;
             color: var(--text-secondary);
             font-weight: 600;
             user-select: none;
@@ -177,8 +178,8 @@
 
         .sort-icon {
             display: inline-block;
-            margin-left: 4px;
-            font-size: 0.72rem;
+            margin-left: 3px;
+            font-size: 0.7rem;
         }
 
         tbody tr:hover {
@@ -205,9 +206,9 @@
 
         .badge {
             display: inline-block;
-            padding: 3px 10px;
+            padding: 3px 8px;
             border-radius: 4px;
-            font-size: 0.78rem;
+            font-size: 0.76rem;
             font-weight: 700;
         }
 
@@ -241,7 +242,7 @@
     <div class="header">
         <div class="title-group">
             <h1>hserus 4</h1>
-            <p>wr</p>
+            <p>wm</p>
         </div>
         <div class="controls">
             <select id="timeframeSelect" aria-label="Timeframe">
@@ -275,10 +276,13 @@
                     <th class="sortable" data-sort="volChg" title="Current candle volume change (%) vs previous candle">
                         VOL % <span class="sort-icon" id="sort-volChg">⇅</span>
                     </th>
-                    <th class="sortable" data-sort="wr14" title="Williams %R (14)">
+                    <th class="sortable" data-sort="wr14" title="Current Williams %R (14)">
                         W%R 14 <span class="sort-icon" id="sort-wr14">⇅</span>
                     </th>
-                    <th class="sortable" data-sort="wr4" title="Williams %R (4)">
+                    <th class="sortable" data-sort="wr14Diff" title="Current Williams %R (14) - Previous Williams %R (14)">
+                        W%R Δ <span class="sort-icon" id="sort-wr14Diff">⇅</span>
+                    </th>
+                    <th class="sortable" data-sort="wr4" title="Current Williams %R (4)">
                         W%R 4 <span class="sort-icon" id="sort-wr4">⇅</span>
                     </th>
                     <th class="sortable" data-sort="smaStatusScore" title="Current candle close vs SMA 20 (Above / Below)">
@@ -287,11 +291,20 @@
                     <th class="sortable" data-sort="bbDistLen" title="Green: (Upper BB - Close) / Candle Length | Red: (Close - Lower BB) / Candle Length">
                         BB DIST <span class="sort-icon" id="sort-bbDistLen">⇅</span>
                     </th>
+                    <th class="sortable" data-sort="accRatioDiff" title="Current topLongShortAccountRatio - Previous topLongShortAccountRatio">
+                        ACC Δ <span class="sort-icon" id="sort-accRatioDiff">⇅</span>
+                    </th>
+                    <th class="sortable" data-sort="posRatioDiff" title="Current topLongShortPositionRatio - Previous topLongShortPositionRatio">
+                        POS Δ <span class="sort-icon" id="sort-posRatioDiff">⇅</span>
+                    </th>
+                    <th class="sortable" data-sort="fundingPct" title="Current funding rate (%)">
+                        FUND % <span class="sort-icon" id="sort-fundingPct">⇅</span>
+                    </th>
                 </tr>
             </thead>
             <tbody id="resultsBody">
                 <tr>
-                    <td colspan="7" class="empty-state">Select a timeframe and click "Start Scan" to begin.</td>
+                    <td colspan="11" class="empty-state">Select a timeframe and click "Start Scan" to begin.</td>
                 </tr>
             </tbody>
         </table>
@@ -307,6 +320,7 @@
 
     // State
     let matchedResults = [];
+    let fundingPctMap = new Map();
     let currentSort = { column: null, asc: false };
     let isScanning = false;
 
@@ -350,19 +364,31 @@
         return null;
     }
 
-    // Fetch Top 300 Active USDT Perpetuals by 24h Quote Volume
-    async function getTop300Symbols() {
-        const [infoRes, tickerRes] = await Promise.all([
+    // Fetch Top 300 Active USDT Perpetuals + Funding Rates
+    async function fetchMarketUniverse() {
+        const [infoRes, tickerRes, premiumRes] = await Promise.all([
             fetchWithBackoff(`${BASE_URL}/fapi/v1/exchangeInfo`),
-            fetchWithBackoff(`${BASE_URL}/fapi/v1/ticker/24hr`)
+            fetchWithBackoff(`${BASE_URL}/fapi/v1/ticker/24hr`),
+            fetchWithBackoff(`${BASE_URL}/fapi/v1/premiumIndex`)
         ]);
 
-        if (!infoRes || !tickerRes) {
-            throw new Error('Failed to fetch exchange metadata from Binance.');
+        if (!infoRes || !tickerRes || !premiumRes) {
+            throw new Error('Failed to fetch market metadata from Binance.');
         }
 
         const infoData = await infoRes.json();
         const tickerData = await tickerRes.json();
+        const premiumData = await premiumRes.json();
+
+        // Store funding rate as percentage (e.g., 0.0001 -> 0.01%)
+        fundingPctMap.clear();
+        if (Array.isArray(premiumData)) {
+            premiumData.forEach(item => {
+                if (item.symbol && item.lastFundingRate !== undefined) {
+                    fundingPctMap.set(item.symbol, parseFloat(item.lastFundingRate) * 100);
+                }
+            });
+        }
 
         const validPerps = new Set(
             infoData.symbols
@@ -402,17 +428,60 @@
         };
     }
 
-    // Williams %R ending at the latest candle
-    function calculateWilliamsR(candles, period) {
-        if (candles.length < period) return null;
-        const slice = candles.slice(candles.length - period);
-        const highestHigh = Math.max(...slice.map(c => c.high));
-        const lowestLow = Math.min(...slice.map(c => c.low));
-        const currClose = candles[candles.length - 1].close;
+    // Williams %R ending at a specific candle index `endIndex`
+    function calculateWilliamsRAt(candles, endIndex, period) {
+        const startIndex = endIndex - period + 1;
+        if (startIndex < 0) return null;
+
+        let highestHigh = -Infinity;
+        let lowestLow = Infinity;
+        for (let i = startIndex; i <= endIndex; i++) {
+            if (candles[i].high > highestHigh) highestHigh = candles[i].high;
+            if (candles[i].low < lowestLow) lowestLow = candles[i].low;
+        }
 
         const range = highestHigh - lowestLow;
         if (range === 0) return -50;
-        return ((highestHigh - currClose) / range) * -100;
+        return ((highestHigh - candles[endIndex].close) / range) * -100;
+    }
+
+    // Fetch Top Trader Long/Short Account & Position Ratio differences (current - previous)
+    async function fetchRatioDiffs(symbol, interval) {
+        try {
+            const [accRes, posRes] = await Promise.all([
+                fetchWithBackoff(`${BASE_URL}/futures/data/topLongShortAccountRatio?symbol=${symbol}&period=${interval}&limit=2`),
+                fetchWithBackoff(`${BASE_URL}/futures/data/topLongShortPositionRatio?symbol=${symbol}&period=${interval}&limit=2`)
+            ]);
+
+            let accRatioDiff = null;
+            if (accRes) {
+                const accData = await accRes.json();
+                if (Array.isArray(accData) && accData.length >= 2) {
+                    const prevAcc = parseFloat(accData[accData.length - 2].longShortRatio);
+                    const currAcc = parseFloat(accData[accData.length - 1].longShortRatio);
+                    if (!Number.isNaN(prevAcc) && !Number.isNaN(currAcc)) {
+                        accRatioDiff = currAcc - prevAcc;
+                    }
+                }
+            }
+
+            let posRatioDiff = null;
+            if (posRes) {
+                const posData = await posRes.json();
+                if (Array.isArray(posData) && posData.length >= 2) {
+                    const prevPos = parseFloat(posData[posData.length - 2].longShortRatio);
+                    const currPos = parseFloat(posData[posData.length - 1].longShortRatio);
+                    if (!Number.isNaN(prevPos) && !Number.isNaN(currPos)) {
+                        posRatioDiff = currPos - prevPos;
+                    }
+                }
+            }
+
+            return { accRatioDiff, posRatioDiff };
+        } catch (err) {
+            console.warn(`Error fetching ratios for ${symbol}:`, err);
+            return { accRatioDiff: null, posRatioDiff: null };
+        }
     }
 
     // Evaluate a single symbol against all 4 sequential conditions
@@ -469,8 +538,11 @@
 
             // --- DASHBOARD METRICS ---
             const volChg = ((curr.volume - prev.volume) / prev.volume) * 100;
-            const wr14 = calculateWilliamsR(candles, 14);
-            const wr4 = calculateWilliamsR(candles, 4);
+
+            const wr14 = calculateWilliamsRAt(candles, currIdx, 14);
+            const prevWr14 = calculateWilliamsRAt(candles, prevIdx, 14);
+            const wr14Diff = (wr14 !== null && prevWr14 !== null) ? (wr14 - prevWr14) : null;
+            const wr4 = calculateWilliamsRAt(candles, currIdx, 4);
 
             const currBB = getBollingerBandsAt(candles, currIdx);
             if (!currBB) return null;
@@ -488,21 +560,28 @@
                 smaBadgeClass = 'badge-below';
             }
 
-            // Distance from current close to Upper BB (green) or Lower BB (red) in current candle lengths
             const bbDistLen = isGreen
                 ? (currBB.upper - curr.close) / currLen
                 : (curr.close - currBB.lower) / currLen;
+
+            // Fetch Top Trader Ratios only for matched symbols
+            const { accRatioDiff, posRatioDiff } = await fetchRatioDiffs(symbol, interval);
+            const fundingPct = fundingPctMap.has(symbol) ? fundingPctMap.get(symbol) : null;
 
             return {
                 symbol,
                 priceChg,
                 volChg,
                 wr14,
+                wr14Diff,
                 wr4,
                 smaLabel,
                 smaStatusScore,
                 smaBadgeClass,
-                bbDistLen
+                bbDistLen,
+                accRatioDiff,
+                posRatioDiff,
+                fundingPct
             };
         } catch (err) {
             console.warn(`Error scanning ${symbol}:`, err);
@@ -521,13 +600,13 @@
         updateSortIcons();
 
         const interval = timeframeSelect.value;
-        resultsBody.innerHTML = `<tr><td colspan="7" class="empty-state">Fetching top 300 active USDT perpetual symbols...</td></tr>`;
-        updateProgress(0, TOP_N, 'Fetching symbol list...');
+        resultsBody.innerHTML = `<tr><td colspan="11" class="empty-state">Fetching top 300 active USDT perpetual symbols &amp; funding rates...</td></tr>`;
+        updateProgress(0, TOP_N, 'Fetching market universe...');
 
         try {
-            const symbols = await getTop300Symbols();
+            const symbols = await fetchMarketUniverse();
             const total = symbols.length;
-            resultsBody.innerHTML = `<tr><td colspan="7" class="empty-state">Scanning in progress... Matches will appear live.</td></tr>`;
+            resultsBody.innerHTML = `<tr><td colspan="11" class="empty-state">Scanning in progress... Matches will appear live.</td></tr>`;
 
             for (let i = 0; i < total; i += BATCH_SIZE) {
                 const batch = symbols.slice(i, i + BATCH_SIZE);
@@ -562,11 +641,11 @@
 
             updateProgress(total, total, `Complete [${interval}] • ${matchedResults.length} match(es) found`);
             if (matchedResults.length === 0) {
-                resultsBody.innerHTML = `<tr><td colspan="7" class="empty-state">No symbols matched all 4 conditions on ${interval}.</td></tr>`;
+                resultsBody.innerHTML = `<tr><td colspan="11" class="empty-state">No symbols matched all 4 conditions on ${interval}.</td></tr>`;
             }
         } catch (error) {
             statusText.textContent = `Error: ${error.message}`;
-            resultsBody.innerHTML = `<tr><td colspan="7" class="empty-state">Failed to connect to Binance API. Check network or CORS settings.</td></tr>`;
+            resultsBody.innerHTML = `<tr><td colspan="11" class="empty-state">Failed to connect to Binance API. Check network or CORS settings.</td></tr>`;
         } finally {
             isScanning = false;
             scanBtn.disabled = false;
@@ -592,7 +671,15 @@
         }
 
         matchedResults.sort((a, b) => {
-            return currentSort.asc ? a[column] - b[column] : b[column] - a[column];
+            const valA = a[column];
+            const valB = b[column];
+
+            // Keep null / N/A values at the bottom regardless of sort direction
+            if (valA === null && valB === null) return 0;
+            if (valA === null) return 1;
+            if (valB === null) return -1;
+
+            return currentSort.asc ? valA - valB : valB - valA;
         });
 
         updateSortIcons();
@@ -612,9 +699,14 @@
     function renderTable() {
         if (matchedResults.length === 0) return;
 
+        const fmtSigned = (val, decimals, suffix = '') => {
+            if (val === null || Number.isNaN(val)) return `<td class="muted">—</td>`;
+            const cls = val >= 0 ? 'pos' : 'neg';
+            const sign = val >= 0 ? '+' : '';
+            return `<td class="${cls}">${sign}${val.toFixed(decimals)}${suffix}</td>`;
+        };
+
         resultsBody.innerHTML = matchedResults.map(item => {
-            const priceClass = item.priceChg >= 0 ? 'pos' : 'neg';
-            const priceSign = item.priceChg >= 0 ? '+' : '';
             const volSign = item.volChg >= 0 ? '+' : '';
             const bbClass = item.bbDistLen >= 0 ? 'pos' : 'neg';
 
@@ -625,12 +717,16 @@
                             ${item.symbol}
                         </a>
                     </td>
-                    <td class="${priceClass}">${priceSign}${item.priceChg.toFixed(2)}%</td>
+                    ${fmtSigned(item.priceChg, 2, '%')}
                     <td class="pos">${volSign}${item.volChg.toFixed(2)}%</td>
-                    <td>${item.wr14.toFixed(2)}</td>
-                    <td>${item.wr4.toFixed(2)}</td>
+                    <td>${item.wr14 !== null ? item.wr14.toFixed(2) : '—'}</td>
+                    ${fmtSigned(item.wr14Diff, 2)}
+                    <td>${item.wr4 !== null ? item.wr4.toFixed(2) : '—'}</td>
                     <td><span class="badge ${item.smaBadgeClass}">${item.smaLabel}</span></td>
                     <td class="${bbClass}">${item.bbDistLen.toFixed(2)}x</td>
+                    ${fmtSigned(item.accRatioDiff, 4)}
+                    ${fmtSigned(item.posRatioDiff, 4)}
+                    ${fmtSigned(item.fundingPct, 5, '%')}
                 </tr>
             `;
         }).join('');
